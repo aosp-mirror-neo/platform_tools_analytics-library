@@ -28,10 +28,13 @@ import com.google.wireless.android.sdk.stats.DeviceConnectedNotificationEvent
 import com.google.wireless.android.sdk.stats.DeviceConnectedNotificationEventLoggedIn
 import com.google.wireless.android.sdk.stats.DirectAccessUsageEvent
 import com.google.wireless.android.sdk.stats.DirectAccessUsageEventLoggedIn
+import com.google.wireless.android.sdk.stats.GeminiTelemetryEvent
+import com.google.wireless.android.sdk.stats.GeminiTelemetryEventLoggedIn
 import com.google.wireless.android.sdk.stats.GoogleLoginPluginEvent
 import com.google.wireless.android.sdk.stats.GoogleLoginPluginEventLoggedIn
 import com.google.wireless.android.sdk.stats.JourneyFinishedEvent
 import com.google.wireless.android.sdk.stats.JourneyFinishedEventLoggedIn
+import com.google.wireless.android.sdk.stats.Model
 import com.google.wireless.android.sdk.stats.ModelProviderEvent
 import com.google.wireless.android.sdk.stats.ModelProviderEventLoggedIn
 import com.google.wireless.android.sdk.stats.NextEditPredictionEvent
@@ -804,5 +807,78 @@ class EventTranslatorTest {
         .setGoogleLoginEvent(GoogleLoginPluginEvent.newBuilder().setEvent(GoogleLoginPluginEvent.EventKind.LOGIN_WITH_FAILURE).build())
     val actual = EventTranslator.translate(event)
     assertNull(actual)
+  }
+
+  @Test
+  fun testTranslateGeminiTelemetryEvent_UserQueryStarted() {
+    val event =
+      AndroidStudioEvent.newBuilder()
+        .setKind(EventKind.GEMINI_TELEMETRY_EVENT)
+        .setGeminiTelemetryEvent(
+          GeminiTelemetryEvent.newBuilder()
+            .setEnvelope(
+              GeminiTelemetryEvent.EventEnvelope.newBuilder()
+                .setAgentInfo(
+                  GeminiTelemetryEvent.AgentInfo.newBuilder().setAgentType(GeminiTelemetryEvent.AgentInfo.AgentType.BUILT_IN).build()
+                )
+                .setModel(Model.MODEL_ANTHROPIC_CLAUDE_OPUS47)
+                .build()
+            )
+            .setUiEvent(
+              GeminiTelemetryEvent.UiEvent.newBuilder()
+                .setUserQueryStarted(GeminiTelemetryEvent.UiEvent.UserQueryStarted.getDefaultInstance())
+                .build()
+            )
+            .build()
+        )
+    val actual = EventTranslator.translate(event)
+    assertNotNull(actual)
+    val expected =
+      AndroidStudioEventLoggedIn.newBuilder()
+        .setGeminiTelemetryEvent(
+          GeminiTelemetryEventLoggedIn.newBuilder()
+            .setEnvelope(
+              GeminiTelemetryEventLoggedIn.EventEnvelope.newBuilder()
+                .setAgentInfo(
+                  GeminiTelemetryEventLoggedIn.AgentInfo.newBuilder()
+                    .setAgentType(GeminiTelemetryEventLoggedIn.AgentInfo.AgentType.BUILT_IN)
+                    .build()
+                )
+                .setModel(Model.MODEL_ANTHROPIC_CLAUDE_OPUS47)
+                .build()
+            )
+            .setUiEvent(
+              GeminiTelemetryEventLoggedIn.UiEvent.newBuilder()
+                .setUserQueryStarted(GeminiTelemetryEventLoggedIn.UiEvent.UserQueryStarted.getDefaultInstance())
+                .build()
+            )
+            .build()
+        )
+    assertEquals(expected.build(), actual?.build())
+  }
+
+  @Test
+  fun testTranslateGeminiTelemetryEvent_UntrackedEventsReturnNull() {
+    val serverEvent =
+      AndroidStudioEvent.newBuilder()
+        .setKind(EventKind.GEMINI_TELEMETRY_EVENT)
+        .setGeminiTelemetryEvent(
+          GeminiTelemetryEvent.newBuilder().setServerEvent(GeminiTelemetryEvent.ServerEvent.getDefaultInstance()).build()
+        )
+    assertNull(EventTranslator.translate(serverEvent))
+
+    val untrackedUiEvent =
+      AndroidStudioEvent.newBuilder()
+        .setKind(EventKind.GEMINI_TELEMETRY_EVENT)
+        .setGeminiTelemetryEvent(
+          GeminiTelemetryEvent.newBuilder()
+            .setUiEvent(
+              GeminiTelemetryEvent.UiEvent.newBuilder()
+                .setUserQueryFinished(GeminiTelemetryEvent.UiEvent.UserQueryFinished.getDefaultInstance())
+                .build()
+            )
+            .build()
+        )
+    assertNull(EventTranslator.translate(untrackedUiEvent))
   }
 }
