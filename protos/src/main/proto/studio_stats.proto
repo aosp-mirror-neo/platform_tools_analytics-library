@@ -957,6 +957,14 @@ message AndroidStudioEvent {
   optional InMemoryComposePreviewToolEvent
       in_memory_compose_preview_tool_event = 267 [lazy = true];
 
+  // set when kind = STUDIO_ACTIVE_PERIOD_EVENT
+  optional StudioActivePeriodEvent studio_active_period_event = 268
+      [lazy = true];
+
+  // set when kind = STUDIO_TOOL_WINDOW_USAGE_STATS
+  optional StudioToolWindowUsageStats studio_tool_window_usage_stats = 269
+      [lazy = true];
+
   enum EventCategory {
     // The event was not grouped into any specific category (default).
     NO_EVENT_CATEGORY = 0;
@@ -2039,6 +2047,13 @@ message AndroidStudioEvent {
 
     // Event related to the In-Memory Compose Preview Tool API.
     IN_MEMORY_COMPOSE_PREVIEW_TOOL_EVENT = 394;
+
+    // Logged at the end of every period during which Studio was in use.
+    STUDIO_ACTIVE_PERIOD_EVENT = 395;
+
+    // Periodic report of how long a tool window was visible and focused.
+    // Complements STUDIO_TOOL_WINDOW_ACTION_STATS, which is still logged.
+    STUDIO_TOOL_WINDOW_USAGE_STATS = 396;
   }
 
   // Represents different Performance Monitoring types.
@@ -11954,6 +11969,103 @@ message StudioToolWindowActionStats {
 
   // "View Mode" in the UI
   optional ToolWindowType tool_window_type = 3;
+}
+
+// Reports a period during which Studio was in use. Logged at the end of every
+// active period, unless active_duration_ms is zero.
+//
+// An active period starts with user activity and ends:
+//   - one hour after it started, in which case the next active period starts
+//     immediately,
+//   - when the user has been idle for 10 minutes. The active period then ends
+//     at the last user activity, so idle time of 10 minutes or more is not
+//     part of any active period,
+//   - when Studio shuts down in an orderly way, including a shutdown initiated
+//     by the operating system.
+// The last active period is not reported if Studio terminates abruptly, for
+// example when it is killed or crashes.
+//
+// User activity is what the IntelliJ Platform's IdleTracker treats as such:
+// keyboard input, mouse button presses, releases, clicks and drags, and focus
+// and window events in Studio windows. Mouse movement alone is not user
+// activity.
+//
+// To relate StudioToolWindowUsageStats events to their active period, join on
+// AndroidStudioEvent.studio_session_id and active_period_index. Use a left
+// join to keep StudioToolWindowUsageStats events that have no matching
+// StudioActivePeriodEvent: the events for a closed project are logged before
+// the active period ends, and the period itself is not reported if Studio then
+// terminates abruptly.
+message StudioActivePeriodEvent {
+  // Sequence number of the active period within the Studio session, starting
+  // from zero. Unique only in combination with
+  // AndroidStudioEvent.studio_session_id.
+  optional int32 active_period_index = 1;
+
+  // Time during the active period when Studio was the active application.
+  // Time the user spends in other applications is not included. The upper
+  // bound for StudioToolWindowUsageStats.visible_duration_ms of the same
+  // active period.
+  optional int64 active_duration_ms = 2;
+}
+
+// Time-based usage statistics of one tool window of one project, accumulated
+// over a Studio active period, see StudioActivePeriodEvent. A separate event
+// is logged for every tool window that accumulated visible time during the
+// active period. An event is never logged for a tool window whose
+// visible_duration_ms is zero.
+//
+// The events are logged and all counters are reset, so that no time is
+// reported twice, when the active period ends. When a project is closed, the
+// events for its tool windows are logged right away and belong to the active
+// period that is in progress.
+//
+// Several events can have the same AndroidStudioEvent.studio_session_id,
+// active_period_index and tool_window_id: one for every project that was open
+// during the active period, including a project that was closed and reopened.
+// Sum the durations and counts of these events to get the totals for a tool
+// window. Because tool windows of different projects can be visible at the
+// same time, the summed visible_duration_ms can exceed
+// StudioActivePeriodEvent.active_duration_ms.
+//
+// Unlike StudioToolWindowActionStats, which reports individual focus
+// transitions, this message reports durations measured by Studio itself and
+// distinguishes a tool window being visible from it having keyboard focus.
+// Tool windows that were already visible when the project was opened are
+// included.
+//
+// Time is counted the same way as StudioActivePeriodEvent.active_duration_ms,
+// i.e. only while Studio is the active application.
+message StudioToolWindowUsageStats {
+  // The active period the event belongs to. Matches
+  // StudioActivePeriodEvent.active_period_index of the event that has the same
+  // AndroidStudioEvent.studio_session_id.
+  optional int32 active_period_index = 1;
+
+  // Id of the tool window
+  // e.g. 'Assistant'
+  optional string tool_window_id = 2;
+
+  // "View Mode" in the UI at the end of the active period.
+  optional StudioToolWindowActionStats.ToolWindowType tool_window_type = 3;
+
+  // Total time the tool window was visible, whether or not it had keyboard
+  // focus. Always greater than zero. The time it was visible without focus is
+  // visible_duration_ms - focused_duration_ms.
+  optional int64 visible_duration_ms = 4;
+
+  // Total time keyboard focus was inside the tool window. Always included
+  // in visible_duration_ms.
+  optional int64 focused_duration_ms = 5;
+
+  // Number of times the tool window became visible during the active period.
+  // A tool window that was already visible at the start of the period is not
+  // counted.
+  optional int32 shown_count = 6;
+
+  // Number of times the tool window received keyboard focus during the active
+  // period.
+  optional int32 focused_count = 7;
 }
 
 // Statistics related to PSD
