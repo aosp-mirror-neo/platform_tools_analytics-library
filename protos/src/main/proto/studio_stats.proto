@@ -8846,8 +8846,8 @@ message TaskFailedMetadata {
       SHARK_ANALYSIS_EXCEPTION = 5;
       PARSING_FAILURE = 6;
       UNSUPPORTED_LEAKCANARY_VERSION = 7;
-      ON_DEVICE_SAVE_FAILED = 8;
-      ON_DEVICE_RESULT_READ_FAILED = 9;
+      ON_DEVICE_SAVE_FAILED = 8 [deprecated = true];
+      ON_DEVICE_RESULT_READ_FAILED = 9 [deprecated = true];
     }
     optional ErrorCode error_code = 1;
   }
@@ -9038,7 +9038,7 @@ message LeakCanaryTaskMetadata {
     EXPAND_ALL_NODES_CLICKED = 5;
     COLLAPSE_ALL_NODES_CLICKED = 6;
     NEW_LEAK_SELECTED = 7;
-    CANCELLED_DURING_ANALYSIS = 8;
+    CANCELLED_DURING_ANALYSIS = 8 [deprecated = true];
     INSIGHT_PANEL_OPENED = 9;
     INSIGHT_PANEL_CLOSED = 10;
     INSIGHT_AUTO_GENERATE_ENABLED = 11;
@@ -9076,6 +9076,8 @@ message LeakCanaryTaskMetadata {
       ON_DEVICE_HEAP_DUMP_FAILED = 1;
       ON_DEVICE_SAVE_FAILED = 2;
       ON_DEVICE_RESULT_READ_FAILED = 3;
+      FORCE_DUMP_TIMEOUT = 4;
+      STOP_RECORDING_TIMEOUT = 5;
     }
     optional WarningCode code = 1;
   }
