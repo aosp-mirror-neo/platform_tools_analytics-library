@@ -1,4 +1,5 @@
-load("//tools/base/bazel:proto.bzl", "INTELLIJ_PLATFORM_PROTO_VERSION", "kotlin_proto_library", "maven_proto_library")
+load("@com_google_protobuf//bazel:proto_library.bzl", "proto_library")
+load("//tools/base/bazel:proto.bzl", "INTELLIJ_PLATFORM_PROTO_VERSION", "java_proto_library", "kotlin_proto_library", "maven_proto_library")
 load("//tools/base/common:version.bzl", "BASE_VERSION")
 
 maven_proto_library(
@@ -18,12 +19,35 @@ maven_proto_library(
     resources = [
         "analytics_enums.proto",
         "analytics_settings.proto",
+        "android_cli_stats.proto",
         "google_logs_publishing.proto",
         "model_registry.proto",
         "studio_stats.proto",
     ],
     version = BASE_VERSION,
     visibility = ["//visibility:public"],
+)
+
+java_proto_library(
+    name = "android_cli_proto",
+    srcs = [
+        "android_cli_stats.proto",
+        "google_logs_publishing.proto",
+    ],
+    visibility = ["//tools/vendor/google/android-cli:__subpackages__"],
+)
+
+# The protos of the Android CLI metrics, for languages other than Java and Kotlin (the tests of the CLI decode its metrics uploads in
+# Python).
+proto_library(
+    name = "android_cli_proto_lib",
+    srcs = [
+        "android_cli_stats.proto",
+        "google_logs_publishing.proto",
+    ],
+    # The protos are imported by file name ("android_cli_stats.proto").
+    strip_import_prefix = "/tools/analytics-library/protos/src/main/proto",
+    visibility = ["//tools/vendor/google/android-cli:__subpackages__"],
 )
 
 kotlin_proto_library(
