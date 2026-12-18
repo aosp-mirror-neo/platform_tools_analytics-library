@@ -1,4 +1,5 @@
 load("@com_google_protobuf//bazel:proto_library.bzl", "proto_library")
+load("@rules_rust_prost//:defs.bzl", "rust_prost_library")
 load("//tools/base/bazel:proto.bzl", "INTELLIJ_PLATFORM_PROTO_VERSION", "java_proto_library", "kotlin_proto_library", "maven_proto_library")
 load("//tools/base/common:version.bzl", "BASE_VERSION")
 
@@ -47,6 +48,12 @@ proto_library(
     ],
     # The protos are imported by file name ("android_cli_stats.proto").
     strip_import_prefix = "/tools/analytics-library/protos/src/main/proto",
+    visibility = ["//tools/vendor/google/android-cli:__subpackages__"],
+)
+
+rust_prost_library(
+    name = "android_cli_rust_proto",
+    proto = ":android_cli_proto_lib",
     visibility = ["//tools/vendor/google/android-cli:__subpackages__"],
 )
 
