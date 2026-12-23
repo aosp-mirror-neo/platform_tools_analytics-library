@@ -965,6 +965,10 @@ message AndroidStudioEvent {
   optional StudioToolWindowUsageStats studio_tool_window_usage_stats = 269
       [lazy = true];
 
+  // Set when kind = XML_TO_COMPOSE_MIGRATION_EVENT.
+  optional XmlToComposeMigrationEvent xml_to_compose_migration_event = 270
+      [lazy = true];
+
   enum EventCategory {
     // The event was not grouped into any specific category (default).
     NO_EVENT_CATEGORY = 0;
@@ -2054,6 +2058,9 @@ message AndroidStudioEvent {
     // Periodic report of how long a tool window was visible and focused.
     // Complements STUDIO_TOOL_WINDOW_ACTION_STATS, which is still logged.
     STUDIO_TOOL_WINDOW_USAGE_STATS = 396;
+
+    // Progress of the agent that migrates XML layouts to Jetpack Compose.
+    XML_TO_COMPOSE_MIGRATION_EVENT = 397;
   }
 
   // Represents different Performance Monitoring types.
@@ -22541,4 +22548,204 @@ message ExternalUpdateManagerEvent {
   }
 
   optional ExternalUpdateManager external_update_manager = 1;
+}
+
+// One migration starts with a new XML-to-Compose conversation. Resuming it
+// continues the same migration without replaying events. There is no migration
+// ID. A Studio session can contain multiple migrations. Do not join snapshots
+// by session or sum cumulative counts across snapshots.
+//
+// MIGRATION_INVOKED records only stage and entry_point. All other stages repeat
+// the current snapshot, including the triggering observation. Unless noted,
+// include all fields below, even zero counts and false flags. Omit unknown
+// values. Never include IDs, prompts, answers, file names, images or code.
+message XmlToComposeMigrationEvent {
+  enum Stage {
+    STAGE_UNSPECIFIED = 0;
+    // Once per invocation, even if the agent never starts.
+    MIGRATION_INVOKED = 1;
+    // Once per migration when the agent starts.
+    AGENT_STARTED = 2;
+    // Once per built-in migration when the first turn ends. Omit for ACP.
+    FIRST_TURN_ENDED = 3;
+    // Once per migration when the user first approves a plan.
+    PLAN_APPROVED = 4;
+    // Once per distinct phase per migration, not on re-entry.
+    PHASE_STARTED = 5;
+    // Once per finished baseline check, including retries.
+    BASELINE_CHECK = 6;
+    // Once per finished full batch comparison, including retries. Exclude
+    // single-pair checks, even if they pass.
+    FULL_COMPARISON = 7;
+    // Once per migration when it finishes.
+    COMPLETED = 8;
+    // Once per cancelled query. Steering can also cancel a query, so this
+    // does not imply abandonment.
+    QUERY_CANCELLED = 9;
+    // Once per distinct tool or skill per migration.
+    TOOL_FIRST_SEEN = 10;
+    // Once per migration, in addition to FULL_COMPARISON, for the first full
+    // batch that the visual parity gate counts as PASS or ACCEPTED_DIFFERENCES.
+    // Exclude baseline checks and single-pair checks. Later invalidation or
+    // failure to finish the migration does not undo this milestone.
+    FIRST_VISUAL_PASS = 11;
+  }
+
+  enum Tool {
+    TOOL_UNSPECIFIED = 0;
+    MIGRATION_SKILL = 1;
+    TESTING_SKILL = 2;
+    ASK_USER = 3;
+    UPDATE_PROGRESS_UI = 4;
+    SET_PLAN_STATE = 5;
+    GRADLE_BUILD = 6;
+    BASELINE_CHECK_TOOL = 7;
+    FULL_COMPARISON_TOOL = 8;
+  }
+
+  enum EntryPoint {
+    ENTRY_POINT_UNSPECIFIED = 0;
+    LAYOUT_EDITOR = 1;
+    EDITOR = 2;
+    GUTTER = 3;
+    PROJECT_VIEW = 4;
+    MAIN_MENU = 5;
+    OTHER = 6;
+    NOTIFICATION = 7;
+    GO_TO_ACTION = 8;
+    SCOPE_VIEW = 9;
+    FLOATING_TOOLBAR = 10;
+  }
+
+  // Only the built-in agent exposes the first turn boundary. Group all Agent
+  // Client Protocol (ACP) agents together: neither the provider nor the agent
+  // version is needed to distinguish whether that boundary is observable.
+  enum Backend {
+    BACKEND_UNSPECIFIED = 0;
+    BUILT_IN = 1;
+    ACP = 2;
+  }
+
+  enum Phase {
+    PHASE_UNSPECIFIED = 0;
+    DISCOVERY_PLANNING = 1;
+    BASELINE_SCREENSHOTS = 2;
+    CODE_MIGRATION = 3;
+    VISUAL_PARITY = 4;
+    FUNCTIONAL_PARITY = 5;
+    CLEANUP_VERIFICATION = 6;
+  }
+
+  enum VisualMode {
+    VISUAL_MODE_UNSPECIFIED = 0;
+    BASELINE = 1;
+    FULL = 2;
+  }
+
+  enum Verdict {
+    VERDICT_UNSPECIFIED = 0;
+    PASS = 1;
+    ACCEPTED_DIFFERENCES = 2;
+    FAIL = 3;
+    ERROR = 4;
+  }
+
+  // Shift-ignored similarity in percent. Lower bounds are inclusive and upper
+  // bounds are exclusive. An exact match here means 100% after ignoring shifts.
+  enum SimilarityBucket {
+    SIMILARITY_BUCKET_UNSPECIFIED = 0;
+    BELOW90 = 1;
+    FROM90_TO95 = 2;
+    FROM95_TO98 = 3;
+    FROM98_TO100 = 4;
+    EXACT_MATCH = 5;
+  }
+
+  // Peak signal-to-noise ratio in decibels, with the same boundary convention.
+  enum PsnrBucket {
+    PSNR_BUCKET_UNSPECIFIED = 0;
+    BELOW20_DB = 1;
+    FROM20_TO28_DB = 2;
+    FROM28_TO35_DB = 3;
+    AT_LEAST35_DB = 4;
+  }
+
+  optional Stage stage = 1;
+
+  // Where the user invoked the migration. Repeat on later stages if known.
+  optional EntryPoint entry_point = 2;
+  optional Backend backend = 3;
+
+  // Most recent phase reported as running, including re-entry, not the
+  // furthest reached. On PHASE_STARTED this is the phase just entered.
+  // Omit until the first phase starts.
+  optional Phase last_phase = 4;
+
+  // Since the first root UserQueryStarted event, capped at 86400 seconds.
+  optional int32 elapsed_seconds = 5;
+
+  // Whether the agent has read the bundled migrate-xml-to-compose skill.
+  optional bool migration_skill_read = 6;
+
+  // For the built-in agent, omit until the first ModelInteractionFinished.
+  // Then repeat whether it read the skill on that turn. Always omit for ACP.
+  optional bool first_turn_migration_skill_read = 7;
+
+  // Whether the agent has read the bundled android-ui-testing skill.
+  optional bool android_ui_testing_skill_read = 8;
+
+  // Count only finished calls with valid arguments, including errors and
+  // retries. Never count an in-flight call or infer a finish from a query
+  // cancellation. These rules also apply to the two batch check counts.
+  optional int32 ask_user_count = 9;
+  optional int32 update_progress_ui_count = 10;
+  optional int32 set_plan_state_count = 11;
+  optional int32 gradle_build_count = 12;
+
+  // An ask_user call during discovery, not proof of what the agent asked.
+  optional bool discovery_ask_user_observed = 13;
+
+  // Finished baseline batch checks.
+  optional int32 baseline_check_count = 14;
+
+  // Omit until the first baseline check finishes. Then repeat whether the
+  // latest finished baseline check returned a non-error status.
+  optional bool baseline_succeeded = 15;
+
+  reserved 16;
+  reserved "full_comparison_attempted";
+
+  // Finished full batch comparisons, excluding single-pair checks. A positive
+  // count means the agent finished at least one such call.
+  optional int32 full_comparison_count = 17;
+
+  // Repeat the gate's attempt count only while the most recent batch was a
+  // full comparison counted by the visual parity gate. Omit before that and
+  // after a baseline, an uncounted batch or an error.
+  optional int32 visual_parity_attempt_count = 18;
+
+  // Only on COMPLETED. Whether a PASS or ACCEPTED_DIFFERENCES result is still
+  // valid at completion, regardless of an earlier FIRST_VISUAL_PASS.
+  optional bool has_passing_comparison = 19;
+
+  // Repeat the latest finished batch check on subsequent stages. Omit these
+  // four fields before the first check. Ignore single-pair checks entirely.
+  // Replace the entire result on each batch; never carry over an old verdict
+  // or score. A baseline replaces the mode and clears the full verdict.
+  optional VisualMode visual_mode = 20;
+
+  // Report the verdict for a counted full comparison, or ERROR if the tool
+  // failed. Otherwise omit, including after a successful baseline.
+  optional Verdict verdict = 21;
+
+  // Only for a full batch counted by the gate. Take each minimum separately
+  // across image pairs. Omit missing scores, including on baselines or errors.
+  optional SimilarityBucket min_similarity_bucket = 22;
+  optional PsnrBucket min_psnr_bucket = 23;
+
+  // Only on COMPLETED. The reported verification flag, not a visual verdict.
+  optional bool completion_verified = 24;
+
+  // Only on TOOL_FIRST_SEEN. The tool or skill just observed.
+  optional Tool tool = 25;
 }
