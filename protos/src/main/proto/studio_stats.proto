@@ -9864,6 +9864,8 @@ message SherlockEvent {
       // How many GPU counters were selected. Only applies when
       // gpu_counters_enabled is true.
       optional int32 num_gpu_counters_selected = 26;
+      // Whether the recording enabled ANGLE events.
+      optional bool gpu_angle_enabled = 27;
     }
 
     // Details of the Vulkan layers used in recording.
